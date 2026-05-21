@@ -6,6 +6,7 @@
 #include <Engine/Runtime/Context.hpp>
 #include <SpdlogTestGuard.hpp>
 
+#include <SDL3/SDL.h>
 #include <catch2/catch_test_macros.hpp>
 
 #include <filesystem>
@@ -13,6 +14,7 @@
 TEST_CASE("Context", "[unit][runtime][context]")
 {
     Engine::Tests::SpdlogTestGuard spdlog;
+    REQUIRE(SDL_SetHintWithPriority(SDL_HINT_VIDEO_DRIVER, "dummy", SDL_HINT_OVERRIDE));
 
     Engine::Context context;
     context.initialize();
@@ -31,5 +33,14 @@ TEST_CASE("Context", "[unit][runtime][context]")
         REQUIRE(std::filesystem::exists(context.paths.logs() / "Engine.log"));
     }
 
-    context.loggingSystem.shutdown();
+    SECTION("owns initialized window system")
+    {
+        Engine::WindowEventPollResult pollResult = context.windowSystem.pollWindowEvents();
+
+        REQUIRE(pollResult.windowEvents.empty());
+        REQUIRE_FALSE(pollResult.isApplicationQuitRequested);
+    }
+
+    context.shutdown();
+    context.shutdown();
 }

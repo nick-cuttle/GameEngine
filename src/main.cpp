@@ -7,7 +7,6 @@
 
 #include <Engine/Rendering/Renderer.hpp>
 #include <Engine/Runtime/Context.hpp>
-#include <Engine/Windowing/WindowSystem.hpp>
 
 #include <cstdlib>
 #include <variant>
@@ -19,15 +18,12 @@ int main()
     Engine::Context engine;
     engine.initialize();
 
-    Engine::WindowSystem windowSystem;
-    auto windowLogger{engine.loggingSystem.createSubsystemLogger("WindowSystem")};
-    windowSystem.initialize(windowLogger);
-
     Engine::WindowConfiguration windowConfiguration;
     windowConfiguration.isResizable = true;
     windowConfiguration.graphicsSurfaceCapability = Engine::GraphicsSurfaceCapability::OpenGL;
 
-    Engine::WindowIdentifier primaryWindow{windowSystem.createPrimaryWindow(windowConfiguration)};
+    Engine::WindowIdentifier primaryWindow{
+        engine.windowSystem.createPrimaryWindow(windowConfiguration)};
 
     Engine::Renderer renderer;
     Engine::RendererConfiguration rendererConfiguration;
@@ -36,7 +32,7 @@ int main()
 
     auto rendererLogger{engine.loggingSystem.createSubsystemLogger("Renderer")};
     renderer.initialize(rendererConfiguration, rendererLogger);
-    renderer.attachGraphicsSurface(windowSystem, primaryWindow);
+    renderer.attachGraphicsSurface(engine.windowSystem, primaryWindow);
 
     Engine::LinearColor clearColor{.red = 0.02F, .green = 0.05F, .blue = 0.09F, .alpha = 1.0F};
 
@@ -44,7 +40,7 @@ int main()
 
     while (isRunning)
     {
-        Engine::WindowEventPollResult windowEventPollResult{windowSystem.pollWindowEvents()};
+        Engine::WindowEventPollResult windowEventPollResult{engine.windowSystem.pollWindowEvents()};
 
         if (windowEventPollResult.isApplicationQuitRequested)
         {
@@ -80,8 +76,7 @@ int main()
     }
 
     renderer.shutdown();
-    windowSystem.shutdown();
-    engine.loggingSystem.shutdown();
+    engine.shutdown();
 
     return EXIT_SUCCESS;
 }

@@ -10,6 +10,11 @@
 namespace Engine
 {
 
+Context::~Context()
+{
+    shutdown();
+}
+
 void Context::initialize()
 {
     paths.initialize();
@@ -17,6 +22,15 @@ void Context::initialize()
     LoggingConfiguration loggingConfiguration;
     loggingConfiguration.logDirectory = paths.logs();
     loggingSystem.initialize(loggingConfiguration);
+
+    auto windowLogger{loggingSystem.createSubsystemLogger("WindowSystem")};
+    windowSystem.initialize(windowLogger);
+}
+
+void Context::shutdown()
+{
+    windowSystem.shutdown();
+    loggingSystem.shutdown();
 }
 
 } // namespace Engine

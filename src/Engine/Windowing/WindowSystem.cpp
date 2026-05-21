@@ -200,13 +200,19 @@ void WindowSystem::shutdown()
 {
     if (!implementation->isInitialized)
     {
-        m_Logger.trace("Cannot shutdown if not initialized.");
         return;
     }
 
     releaseResources();
 
-    m_Logger.info("Window has been closed.");
+    try
+    {
+        m_Logger.info("Window has been closed.");
+    }
+    catch (std::exception const &)
+    {
+        // Shutdown must remain safe if logging has already been torn down by process cleanup.
+    }
 }
 
 WindowIdentifier WindowSystem::createPrimaryWindow(WindowConfiguration const &configuration)
@@ -296,7 +302,6 @@ WindowIdentifier WindowSystem::createPrimaryWindow(WindowConfiguration const &co
 WindowEventPollResult WindowSystem::pollWindowEvents()
 {
     WindowEventPollResult pollResult;
-    static std::unordered_set<std::uint32_t> previouslyLoggedNonWindowEventTypes;
 
     if (!implementation->isInitialized)
     {
@@ -317,15 +322,6 @@ WindowEventPollResult WindowSystem::pollWindowEvents()
 
         if (event.type < SDL_EVENT_WINDOW_FIRST || event.type > SDL_EVENT_WINDOW_LAST)
         {
-            std::uint32_t const eventType = static_cast<std::uint32_t>(event.type);
-
-            if (previouslyLoggedNonWindowEventTypes.insert(eventType).second)
-            {
-                std::string const eventDescription = describePlatformEvent(event);
-
-                m_Logger.trace("Non-window event captured: {} ({})", eventDescription, eventType);
-            }
-
             continue;
         }
 

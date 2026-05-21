@@ -50,12 +50,10 @@ struct WindowIdentifier
     /// @brief Engine-owned identifier value assigned by the Window System.
     std::uint32_t value = 0;
 
-    /// @brief Compares two window identifiers by their engine-owned values.
-    /// @param left First window identifier to compare.
-    /// @param right Second window identifier to compare.
-    /// @return True when both identifiers refer to the same engine-owned window.
-    [[nodiscard]] friend constexpr bool
-    operator==(WindowIdentifier const &left, WindowIdentifier const &right) noexcept = default;
+    /// @brief Compares window identifiers by their engine-owned values.
+    /// @param other Window identifier to compare against.
+    /// @return Ordering determined by the wrapped engine-owned identifier value.
+    auto operator<=>(WindowIdentifier const &other) const = default;
 };
 
 /// @brief Rendering attachment capability requested for a newly created window.
