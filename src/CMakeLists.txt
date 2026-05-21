@@ -6,7 +6,7 @@ include(${CMAKE_SOURCE_DIR}/cmake/Dependencies.cmake)
 engine_find_or_fetch_sdl3()
 engine_find_or_fetch_fmt()
 engine_find_or_fetch_spdlog()
-engine_find_or_fetch_glad_gl_core()
+find_package(OpenGL REQUIRED)
 
 set(ENGINE_SOURCES
     Engine/Core/Paths.cpp
@@ -16,6 +16,7 @@ set(ENGINE_SOURCES
     Engine/Rendering/Renderer.cpp
     Engine/Runtime/Context.cpp
     Engine/Windowing/WindowSystem.cpp
+    third_party/glad/src/gl.c
 )
 
 add_library(Engine STATIC ${ENGINE_SOURCES})
@@ -24,12 +25,15 @@ target_include_directories(Engine PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}
 )
 
+target_include_directories(Engine PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/third_party/glad/include
+)
+
 # fmt is part of the public Logger formatting API; implementation dependencies stay private.
 target_link_libraries(Engine
     PUBLIC
         fmt::fmt
     PRIVATE
-        glad_gl_core_46
         OpenGL::GL
         SDL3::SDL3
         spdlog::spdlog

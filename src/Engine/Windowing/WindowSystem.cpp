@@ -9,7 +9,6 @@
 
 #include <SDL3/SDL.h>
 #include <algorithm>
-#include <array>
 #include <cstdint>
 #include <limits>
 #include <optional>
@@ -25,8 +24,6 @@ namespace
 constexpr std::uint32_t maximumPlatformWindowDimension =
     static_cast<std::uint32_t>(std::numeric_limits<int>::max());
 
-/// @brief Maximum bytes reserved for SDL event descriptions used in trace logging.
-constexpr int platformEventDescriptionBufferSize = 256;
 /// @brief OpenGL major version requested for engine renderer windows.
 constexpr int openGLMajorVersion = 4;
 /// @brief OpenGL minor version requested for engine renderer windows.
@@ -63,18 +60,6 @@ void configureOpenGLWindowAttributes()
     setOpenGLWindowAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE,
                              "Failed to set OpenGL core profile");
     setOpenGLWindowAttribute(SDL_GL_DOUBLEBUFFER, 1, "Failed to enable OpenGL double buffering");
-}
-
-/// @brief Formats an SDL event description for trace logging.
-/// @param platformEvent SDL event to describe.
-/// @return English description produced by SDL.
-std::string describePlatformEvent(SDL_Event const &platformEvent)
-{
-    std::array<char, platformEventDescriptionBufferSize> eventDescriptionBuffer{};
-    (void)SDL_GetEventDescription(&platformEvent, eventDescriptionBuffer.data(),
-                                  static_cast<int>(eventDescriptionBuffer.size()));
-
-    return eventDescriptionBuffer.data();
 }
 
 /// @brief Commits an initial window surface so desktop compositors can map the window.
