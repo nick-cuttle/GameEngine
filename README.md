@@ -41,7 +41,8 @@ ezbuild.sh build/Debug
 
 The CMake build type is inferred from `Debug` or `Release` in the final directory name, so paths
 like `build/Debug_myBuild` and `build/NickRelease` work. With no build directory, the script builds
-both `build/Debug` and `build/Release`.
+`build/Debug`. Pass `--all` to build both `build/Debug` and `build/Release`, and pass `--tests` to
+include unit test targets in the build.
 
 Equivalent direct CMake commands:
 
@@ -56,6 +57,8 @@ Common CMake options:
 - `BUILD_TESTS`: builds the Catch2 unit test target when CTest is enabled. Defaults to `ON`.
 - `ENGINE_FETCH_DEPENDENCIES`: fetches missing dependencies from source after `find_package`
   lookup fails. Defaults to `ON`.
+- `ENGINE_FAST_LOCAL_BUILD`: reduces local helper-script build time with compiler-specific fast
+  flags. Defaults to `OFF`; `ezbuild.sh` enables it.
 - `SDL_FORCE_FETCH`: always fetches SDL3 from source instead of using an installed SDL3 package.
   Defaults to `OFF`.
 - `ENGINE_ENABLE_SDL_GPU`: enables SDL GPU support when fetching SDL. Defaults to `OFF`.
@@ -94,7 +97,9 @@ Build first, then run unit tests with:
 eztest.sh build/Debug
 ```
 
-With no build directory, `eztest.sh` runs `build/Debug` and then `build/Release`. Useful filters:
+If the build directory was created by the default app-only `ezbuild.sh` path, `eztest.sh` re-enables
+unit test targets before building them. With no build directory, `eztest.sh` runs `build/Debug` and
+then `build/Release`. Useful filters:
 
 ```bash
 eztest.sh build/Debug --list

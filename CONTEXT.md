@@ -66,7 +66,8 @@ the root `Engine` logger, and writes `Engine.log`. Subsystems receive `Logger` h
 
 ## Development Workflows
 
-- Build with `./scripts/ezbuild.sh Debug`, `./scripts/ezbuild.sh Release`, or no argument for both.
+- Build with `ezbuild.sh build/Debug`; no argument defaults to `build/Debug`. Use `--all` for both
+  Debug and Release, and `--tests` to include unit test targets.
 - Run tests with `./scripts/eztest.sh Debug`; use `--list`, `--label <regex>`, and
   `--test <regex>` for discovery and focused runs.
 - Format C++ source and headers with `./scripts/ezformat.sh`.

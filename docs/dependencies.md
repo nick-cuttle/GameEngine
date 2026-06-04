@@ -59,6 +59,9 @@ source scripts/core/ezprepare.sh
 ezbuild.sh build/Debug
 ```
 
+The helper build uses `ENGINE_FAST_LOCAL_BUILD=ON` and skips unit test targets unless `--tests` is
+passed. Direct CMake commands below keep normal CMake defaults.
+
 On MSYS/MinGW, the script defaults these triplets:
 
 ```bash

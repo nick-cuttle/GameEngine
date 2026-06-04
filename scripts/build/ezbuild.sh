@@ -13,21 +13,58 @@ else
     . "$SCRIPT_DIR/../build/buildHelper.sh"
 fi
 
-build_dir_arg=$1
+build_dir_arg=""
+build_all=0
+build_tests=OFF
 
 usage() {
-    echo "Usage: ezbuild.sh [build-dir]"
+    echo "Usage: ezbuild.sh [options] [build-dir]"
     echo "Example: ezbuild.sh build/Debug"
-    echo "With no build directory, builds build/Debug and build/Release."
+    echo "With no build directory, builds build/Debug."
     echo "The CMake build type is inferred from Debug or Release in the build directory name."
+    echo ""
+    echo "Options:"
+    echo "  --all      Build build/Debug and build/Release"
+    echo "  --tests    Include unit test targets"
+    echo "  --help     Show this help"
 }
 
-case "$build_dir_arg" in
-    --help|-h)
-        usage
-        exit 0
-        ;;
-esac
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --all)
+            build_all=1
+            shift
+            ;;
+        --tests)
+            build_tests=ON
+            shift
+            ;;
+        --help|-h)
+            usage
+            exit 0
+            ;;
+        -*)
+            echo "Unsupported option: $1"
+            usage
+            exit 1
+            ;;
+        *)
+            if [ -n "$build_dir_arg" ]; then
+                echo "Unsupported argument: $1"
+                usage
+                exit 1
+            fi
+            build_dir_arg=$1
+            shift
+            ;;
+    esac
+done
+
+if [ "$build_all" -eq 1 ] && [ -n "$build_dir_arg" ]; then
+    echo "--all cannot be combined with a build directory"
+    usage
+    exit 1
+fi
 
 init_build_helper
 
@@ -39,7 +76,11 @@ build() {
 
     # Configure build
     print_status "$COLOR_BLUE" "Configuring $build_dir ($build_type)"
-    if ! configure_build "$build_dir" "$build_type" "$configure_log" ""; then
+    extra_cmake_args=""
+    extra_cmake_args="$(append_cmake_definition BUILD_TESTS "$build_tests" "$extra_cmake_args")"
+    extra_cmake_args="$(append_cmake_definition BUILD_TESTING "$build_tests" "$extra_cmake_args")"
+    extra_cmake_args="$(append_cmake_definition ENGINE_FAST_LOCAL_BUILD ON "$extra_cmake_args")"
+    if ! configure_build "$build_dir" "$build_type" "$configure_log" "$extra_cmake_args"; then
         print_status "$COLOR_RED" "CMake configuration failed for $build_dir. Check the log for details: $configure_log"
         exit 1
     fi
@@ -51,9 +92,13 @@ build() {
 }
 
 case "$build_dir_arg" in
-    "")   # Default to both
-        build build/Debug
-        build build/Release
+    "")
+        if [ "$build_all" -eq 1 ]; then
+            build build/Debug
+            build build/Release
+        else
+            build build/Debug
+        fi
         ;;
     *)
         build "$build_dir_arg"

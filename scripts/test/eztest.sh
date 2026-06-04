@@ -81,6 +81,12 @@ run_tests() {
         exit 1
     fi
 
+    if [ -f "$BUILD_DIR/CMakeCache.txt" ] &&
+        grep -E "^(BUILD_TESTING|BUILD_TESTS):BOOL=OFF" "$BUILD_DIR/CMakeCache.txt" >/dev/null; then
+        print_status "$COLOR_BLUE" "Enabling $BUILD_DIR unit tests"
+        cmake -S . -B "$BUILD_DIR" -DBUILD_TESTS=ON -DBUILD_TESTING=ON >/dev/null
+    fi
+
     print_status "$COLOR_BLUE" "Building $BUILD_DIR unit tests"
     cmake --build "$BUILD_DIR" --target EngineUnitTests -- -j$(nproc || echo 8)
 
