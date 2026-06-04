@@ -2,12 +2,6 @@
 # Engine library
 # -------------------------
 
-include(${CMAKE_SOURCE_DIR}/cmake/Dependencies.cmake)
-engine_find_or_fetch_sdl3()
-engine_find_or_fetch_fmt()
-engine_find_or_fetch_spdlog()
-engine_find_or_fetch_glad_gl_core()
-
 set(ENGINE_SOURCES
     Engine/Core/Paths.cpp
     Engine/Core/Logger.cpp
@@ -19,6 +13,11 @@ set(ENGINE_SOURCES
 )
 
 add_library(Engine STATIC ${ENGINE_SOURCES})
+set_target_properties(Engine
+    PROPERTIES
+        UNITY_BUILD ON
+        UNITY_BUILD_BATCH_SIZE 16
+)
 
 target_include_directories(Engine PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}
@@ -29,7 +28,6 @@ target_link_libraries(Engine
     PUBLIC
         fmt::fmt
     PRIVATE
-        glad_gl_core_46
         OpenGL::GL
         SDL3::SDL3
         spdlog::spdlog
@@ -48,6 +46,11 @@ elseif(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
 endif()
 
 add_executable(GameEngine main.cpp)
+set_target_properties(GameEngine
+    PROPERTIES
+        UNITY_BUILD ON
+        UNITY_BUILD_BATCH_SIZE 16
+)
 
 target_link_libraries(GameEngine PRIVATE Engine)
 

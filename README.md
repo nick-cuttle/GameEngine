@@ -11,6 +11,7 @@ For project vocabulary, subsystem boundaries, and architectural decisions, start
 - CMake 3.16 or newer
 - A C++23 compiler
 - Git, because dependencies are fetched with CMake `FetchContent`
+- `pkg-config` on Linux for the fastest system-package lookup
 - A POSIX-compatible shell for the helper scripts
 - `clang-format` for `ezformat.sh`
 - `gcovr` for `ezcoverage.sh`
@@ -40,8 +41,9 @@ ezbuild.sh build/Debug
 ```
 
 The CMake build type is inferred from `Debug` or `Release` in the final directory name, so paths
-like `build/Debug_myBuild` and `build/NickRelease` work. With no build directory, the script builds
-both `build/Debug` and `build/Release`.
+like `build/Debug_myBuild` and `build/NickRelease` work. With no build directory, the script uses
+Ninja Multi-Config when available and builds Debug and Release from `build/MultiConfig`; otherwise it
+falls back to `build/Debug` and `build/Release`.
 
 Equivalent direct CMake commands:
 
@@ -56,6 +58,8 @@ Common CMake options:
 - `BUILD_TESTS`: builds the Catch2 unit test target when CTest is enabled. Defaults to `ON`.
 - `ENGINE_FETCH_DEPENDENCIES`: fetches missing dependencies from source after `find_package`
   lookup fails. Defaults to `ON`.
+- `ENGINE_USE_PKG_CONFIG`: uses `pkg-config` targets for SDL3 and OpenGL when available before
+  falling back to CMake package lookup. Defaults to `ON`.
 - `SDL_FORCE_FETCH`: always fetches SDL3 from source instead of using an installed SDL3 package.
   Defaults to `OFF`.
 - `ENGINE_ENABLE_SDL_GPU`: enables SDL GPU support when fetching SDL. Defaults to `OFF`.
@@ -63,9 +67,9 @@ Common CMake options:
 
 ## Dependencies
 
-The project first looks for installed packages and then falls back to CMake `FetchContent` when
-`ENGINE_FETCH_DEPENDENCIES` is enabled. This keeps clone-and-build working while letting developer
-machines use faster package-manager installs.
+The project first looks for installed packages with `pkg-config` or CMake package configs, then
+falls back to CMake `FetchContent` when `ENGINE_FETCH_DEPENDENCIES` is enabled. This keeps
+clone-and-build working while letting developer machines use faster package-manager installs.
 
 On Windows with MSYS/MinGW, use vcpkg manifest mode by setting `VCPKG_ROOT`. On Linux, prefer
 distro packages when they are available. See [`docs/dependencies.md`](docs/dependencies.md) for the
@@ -79,8 +83,9 @@ After building, run the executable from the chosen configuration:
 ./build/Debug/bin/GameEngine
 ```
 
-The `ezrun.sh` helper defaults to `build/Release` and accepts a build directory argument.
-It checks for both `GameEngine` and `GameEngine.exe`.
+The `ezrun.sh` helper defaults to `build/Release`, or to `build/MultiConfig`'s Release executable
+when that is the available default build. It accepts a build directory argument and checks for both
+`GameEngine` and `GameEngine.exe`.
 
 ```bash
 ezrun.sh build/Debug
@@ -94,7 +99,8 @@ Build first, then run unit tests with:
 eztest.sh build/Debug
 ```
 
-With no build directory, `eztest.sh` runs `build/Debug` and then `build/Release`. Useful filters:
+With no build directory, `eztest.sh` runs Debug and Release from `build/MultiConfig` when present.
+Otherwise, it runs `build/Debug` and then `build/Release`. Useful filters:
 
 ```bash
 eztest.sh build/Debug --list

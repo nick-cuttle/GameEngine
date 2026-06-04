@@ -12,7 +12,7 @@
 namespace Engine::Rendering::Internal
 {
 
-/// @brief Rendering Backend that owns OpenGL context setup, GLAD loading, and OpenGL commands.
+/// @brief Rendering Backend that owns OpenGL context setup and OpenGL commands.
 class OpenGLRenderingBackend final : public RenderingBackend
 {
 public:

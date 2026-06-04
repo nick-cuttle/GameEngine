@@ -2,14 +2,15 @@
 
 GameEngine supports three dependency paths:
 
-1. Installed packages found by CMake `find_package`.
+1. Installed packages found by `pkg-config` or CMake `find_package`.
 2. vcpkg manifest mode when `VCPKG_ROOT` is set.
 3. CMake `FetchContent` fallback when packages are missing and `ENGINE_FETCH_DEPENDENCIES=ON`.
 
 The normal recommendation is:
 
 - Windows with MSYS/MinGW: use vcpkg.
-- Linux: use distro packages when available.
+- Linux: use distro packages when available. When `pkg-config` modules are present, the build uses
+  them for SDL3 and OpenGL to avoid slow static-dependency probing in some CMake package configs.
 - macOS: use Homebrew packages when available, or vcpkg for stricter dependency pinning.
 - CI or strict version testing: use vcpkg or FetchContent for pinned dependency versions.
 
@@ -94,7 +95,7 @@ release.
 Arch:
 
 ```bash
-sudo pacman -S cmake gcc ninja sdl3 fmt spdlog catch2
+sudo pacman -S cmake gcc ninja pkgconf sdl3 fmt spdlog catch2
 source scripts/core/ezprepare.sh
 ezbuild.sh build/Debug
 ```
@@ -102,7 +103,7 @@ ezbuild.sh build/Debug
 Ubuntu/Debian, when SDL3 packages are available:
 
 ```bash
-sudo apt install cmake g++ ninja-build libsdl3-dev libfmt-dev libspdlog-dev catch2
+sudo apt install cmake g++ ninja-build pkg-config libsdl3-dev libfmt-dev libspdlog-dev catch2
 source scripts/core/ezprepare.sh
 ezbuild.sh build/Debug
 ```
@@ -158,7 +159,6 @@ The pinned FetchContent fallback versions are:
 
 - SDL3 `3.4.8`
 - fmt `12.1.0`
-- glad `v2.0.8`
 - spdlog `1.17.0`
 - Catch2 `3.14.0`
 

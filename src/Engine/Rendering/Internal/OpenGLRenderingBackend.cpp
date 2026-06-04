@@ -1,6 +1,6 @@
 /**
  * @file  OpenGLRenderingBackend.cpp
- * @brief Implements the OpenGL Rendering Backend and GLAD loading path.
+ * @brief Implements the OpenGL Rendering Backend.
  */
 
 #include "OpenGLRenderingBackend.hpp"
@@ -8,16 +8,7 @@
 #include <Engine/Rendering/Internal/GraphicsSurfaceFactory.hpp>
 
 #include <SDL3/SDL.h>
-
-#if __has_include(<glad/gl.h>)
-#include <glad/gl.h>
-#define ENGINE_GLAD_GENERATOR_V2 1
-#elif __has_include(<glad/glad.h>)
-#include <glad/glad.h>
-#define ENGINE_GLAD_GENERATOR_V1 1
-#else
-#error "GLAD headers were not found."
-#endif
+#include <SDL3/SDL_opengl.h>
 
 #include <algorithm>
 #include <cstdint>
@@ -29,6 +20,11 @@
 
 namespace
 {
+
+/// @brief OpenGL major version required by the engine renderer.
+constexpr int requiredOpenGLMajorVersion = 4;
+/// @brief OpenGL minor version required by the engine renderer.
+constexpr int requiredOpenGLMinorVersion = 6;
 
 /// @brief Converts a presentation mode to the SDL swap interval value.
 /// @param presentationMode Engine-owned presentation mode.
@@ -54,20 +50,54 @@ std::runtime_error platformError(std::string_view operationDescription)
     return std::runtime_error(std::string(operationDescription) + ": " + SDL_GetError());
 }
 
-/// @brief Loads one OpenGL procedure through SDL for GLAD.
-/// @param procedureName OpenGL procedure name requested by GLAD.
-/// @return Loaded procedure address, or null when SDL cannot resolve it.
-#if ENGINE_GLAD_GENERATOR_V2
-GLADapiproc loadOpenGLProcedure(char const *procedureName)
-#else
-void *loadOpenGLProcedure(char const *procedureName)
-#endif
+/// @brief Parses a leading OpenGL major.minor version string and checks the required version.
+/// @param versionText OpenGL version string returned by the current context.
+/// @param requiredMajor Required major version.
+/// @param requiredMinor Required minor version.
+/// @return Whether the parsed version is at least the required version.
+bool isOpenGLVersionAtLeast(std::string_view versionText, int requiredMajor, int requiredMinor)
 {
-#if ENGINE_GLAD_GENERATOR_V2
-    return reinterpret_cast<GLADapiproc>(SDL_GL_GetProcAddress(procedureName));
-#else
-    return reinterpret_cast<void *>(SDL_GL_GetProcAddress(procedureName));
-#endif
+    auto const separatorPosition = versionText.find('.');
+    if (separatorPosition == std::string_view::npos)
+    {
+        return false;
+    }
+
+    auto parseLeadingNumber = [](std::string_view text) -> std::optional<int> {
+        int value = 0;
+        bool parsedDigit = false;
+
+        for (char character : text)
+        {
+            if (character < '0' || character > '9')
+            {
+                break;
+            }
+
+            parsedDigit = true;
+            value = (value * 10) + (character - '0');
+        }
+
+        if (!parsedDigit)
+        {
+            return std::nullopt;
+        }
+
+        return value;
+    };
+
+    std::optional<int> const majorVersion =
+        parseLeadingNumber(versionText.substr(0, separatorPosition));
+    std::optional<int> const minorVersion =
+        parseLeadingNumber(versionText.substr(separatorPosition + 1));
+
+    if (!majorVersion.has_value() || !minorVersion.has_value())
+    {
+        return false;
+    }
+
+    return *majorVersion > requiredMajor ||
+           (*majorVersion == requiredMajor && *minorVersion >= requiredMinor);
 }
 
 /// @brief Queries the drawable graphics surface size for a platform window.
@@ -162,19 +192,11 @@ void OpenGLRenderingBackend::attachGraphicsSurface(WindowSystem &windowSystem,
         throw;
     }
 
-#if ENGINE_GLAD_GENERATOR_V2
-    int const gladLoadResult = gladLoadGL(loadOpenGLProcedure);
-#else
-    int const gladLoadResult = gladLoadGLLoader(loadOpenGLProcedure);
-#endif
-
-    if (gladLoadResult == 0)
-    {
-        shutdown();
-        throw std::runtime_error("Failed to load OpenGL procedures with GLAD.");
-    }
-
-    if (GLAD_GL_VERSION_4_6 == 0)
+    GLubyte const *openGLVersionBytes = glGetString(GL_VERSION);
+    if (openGLVersionBytes == nullptr ||
+        !isOpenGLVersionAtLeast(
+            reinterpret_cast<char const *>(openGLVersionBytes), requiredOpenGLMajorVersion,
+            requiredOpenGLMinorVersion))
     {
         shutdown();
         throw std::runtime_error("OpenGL 4.6 core profile is required but not available.");

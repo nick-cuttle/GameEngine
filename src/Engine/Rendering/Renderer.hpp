@@ -59,7 +59,7 @@ struct RendererConfiguration
 
 /// @brief Public facade used by application code to render frames without owning backend commands.
 /// @details Renderer hides concrete Rendering Backend implementations, Graphics Surface attachment
-///          details, GLAD loading, and OpenGL commands behind engine-owned types.
+///          details and OpenGL commands behind engine-owned types.
 class Renderer
 {
 public:

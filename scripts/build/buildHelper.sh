@@ -85,6 +85,11 @@ append_cmake_definition() {
     printf "%s -D%s=%s" "$current" "$name" "$value"
 }
 
+supports_ninja_multi_config() {
+    command -v ninja >/dev/null 2>&1 || return 1
+    cmake --help 2>/dev/null | grep "Ninja Multi-Config" >/dev/null 2>&1
+}
+
 # Determines whether a build directory is Debug or Release based on its name.
 infer_build_type_from_dir() {
     build_dir=$1
@@ -189,9 +194,47 @@ configure_build() {
     summarize_vcpkg_dependencies "$configure_log"
 }
 
+configure_multi_config_build() {
+    build_dir=$1
+    configurations=$2
+    configure_log=$3
+    extra_cmake_args=$4
+
+    mkdir -p "$build_dir"
+    cmake_cache="$build_dir/CMakeCache.txt"
+    if [ "$BUILD_HELPER_USING_VCPKG" -ne 1 ] && [ -f "$cmake_cache" ] &&
+        grep -i "vcpkg.*buildsystems.*vcpkg.cmake" "$cmake_cache" >/dev/null; then
+        BUILD_HELPER_USING_VCPKG=1
+        enable_default_vcpkg_binary_cache
+    fi
+
+    print_status "$COLOR_BLUE" "Using CMake generator: $BUILD_HELPER_GENERATOR"
+
+    # BUILD_HELPER_CMAKE_ARGS and extra_cmake_args intentionally remain word-split so each -D flag
+    # is passed as its own CMake argument. Do not quote these variables as a single string.
+    # shellcheck disable=SC2086
+    if ! cmake -G "$BUILD_HELPER_GENERATOR" -S . -B "$build_dir" -DCMAKE_CONFIGURATION_TYPES="$configurations" $BUILD_HELPER_CMAKE_ARGS $extra_cmake_args >"$configure_log" 2>&1; then
+        cat "$configure_log"
+        return 1
+    fi
+
+    print_configure_log "$configure_log"
+    summarize_vcpkg_dependencies "$configure_log"
+}
+
 build_configured_dir() {
     build_dir=$1
     target=$2
+    build_config=$3
+
+    if [ -n "$build_config" ]; then
+        if [ -n "$target" ]; then
+            cmake --build "$build_dir" --config "$build_config" --target "$target"
+        else
+            cmake --build "$build_dir" --config "$build_config"
+        fi
+        return
+    fi
 
     # Ninja manages parallelism itself; Makefile generators need an explicit job count.
     if [ -n "$target" ]; then
@@ -201,4 +244,28 @@ build_configured_dir() {
     else
         cmake --build "$build_dir" -- -j"$BUILD_HELPER_JOBS"
     fi
+}
+
+build_needs_configure() {
+    build_dir=$1
+
+    if [ "${ENGINE_FORCE_CONFIGURE:-0}" = "1" ]; then
+        return 0
+    fi
+
+    if [ ! -f "$build_dir/CMakeCache.txt" ]; then
+        return 0
+    fi
+
+    case "$BUILD_HELPER_GENERATOR" in
+        Ninja|Ninja\ Multi-Config)
+            [ ! -f "$build_dir/build.ninja" ]
+            ;;
+        *Makefiles)
+            [ ! -f "$build_dir/Makefile" ]
+            ;;
+        *)
+            return 0
+            ;;
+    esac
 }

@@ -1,7 +1,11 @@
+include_guard(GLOBAL)
 include(FetchContent)
 
 # Keep dependency lookup package-manager friendly by trying find_package first, then falling back
 # to FetchContent only when the dependency is missing and fallback fetching is enabled.
+option(ENGINE_FETCHCONTENT_UPDATES_DISCONNECTED "Skip FetchContent update checks after the first download" ON)
+set(FETCHCONTENT_UPDATES_DISCONNECTED ${ENGINE_FETCHCONTENT_UPDATES_DISCONNECTED}
+    CACHE BOOL "Skip FetchContent update checks after the first download" FORCE)
 
 function(engine_configure_sdl_fetch_options)
     # The engine currently needs SDL video/windowing, not SDL GPU or Vulkan support.
@@ -31,9 +35,33 @@ function(engine_find_or_fetch_sdl3)
     option(SDL_FORCE_FETCH "Always fetch SDL from source instead of using find_package" OFF)
     option(ENGINE_ENABLE_SDL_GPU "Enable SDL GPU support when building fetched SDL" OFF)
     option(ENGINE_ENABLE_SDL_VULKAN "Enable SDL Vulkan support when building fetched SDL" OFF)
+    option(ENGINE_USE_PKG_CONFIG "Use pkg-config dependency targets when available" ON)
+
+    if(TARGET SDL3::SDL3)
+        return()
+    endif()
+
+    set(engine_using_vcpkg OFF)
+    if(DEFINED CMAKE_TOOLCHAIN_FILE AND CMAKE_TOOLCHAIN_FILE MATCHES "[/\\\\]vcpkg\\.cmake$")
+        set(engine_using_vcpkg ON)
+    endif()
+
+    if(NOT SDL_FORCE_FETCH AND ENGINE_USE_PKG_CONFIG AND NOT engine_using_vcpkg)
+        find_package(PkgConfig QUIET)
+        if(PkgConfig_FOUND)
+            pkg_check_modules(ENGINE_SDL3 QUIET IMPORTED_TARGET sdl3)
+            if(TARGET PkgConfig::ENGINE_SDL3)
+                add_library(SDL3::SDL3 INTERFACE IMPORTED)
+                set_target_properties(SDL3::SDL3
+                    PROPERTIES
+                        INTERFACE_LINK_LIBRARIES PkgConfig::ENGINE_SDL3
+                )
+            endif()
+        endif()
+    endif()
 
     # SDL is the heaviest dependency, so prefer an installed package unless explicitly overridden.
-    if(NOT SDL_FORCE_FETCH)
+    if(NOT TARGET SDL3::SDL3 AND NOT SDL_FORCE_FETCH)
         find_package(SDL3 CONFIG QUIET)
     endif()
 
@@ -44,6 +72,7 @@ function(engine_find_or_fetch_sdl3)
             SDL3
             GIT_REPOSITORY https://github.com/libsdl-org/SDL.git
             GIT_TAG release-3.4.8
+            GIT_SHALLOW TRUE
         )
         FetchContent_MakeAvailable(SDL3)
     endif()
@@ -52,6 +81,10 @@ function(engine_find_or_fetch_sdl3)
 endfunction()
 
 function(engine_find_or_fetch_fmt)
+    if(TARGET fmt::fmt)
+        return()
+    endif()
+
     find_package(fmt CONFIG QUIET)
 
     if(NOT TARGET fmt::fmt AND ENGINE_FETCH_DEPENDENCIES)
@@ -59,6 +92,7 @@ function(engine_find_or_fetch_fmt)
             fmt
             GIT_REPOSITORY https://github.com/fmtlib/fmt.git
             GIT_TAG 12.1.0
+            GIT_SHALLOW TRUE
         )
         FetchContent_MakeAvailable(fmt)
     endif()
@@ -67,6 +101,10 @@ function(engine_find_or_fetch_fmt)
 endfunction()
 
 function(engine_find_or_fetch_spdlog)
+    if(TARGET spdlog::spdlog)
+        return()
+    endif()
+
     find_package(spdlog CONFIG QUIET)
 
     if(NOT TARGET spdlog::spdlog AND ENGINE_FETCH_DEPENDENCIES)
@@ -78,6 +116,7 @@ function(engine_find_or_fetch_spdlog)
             spdlog
             GIT_REPOSITORY https://github.com/gabime/spdlog.git
             GIT_TAG v1.17.0
+            GIT_SHALLOW TRUE
         )
         FetchContent_MakeAvailable(spdlog)
     endif()
@@ -85,30 +124,44 @@ function(engine_find_or_fetch_spdlog)
     engine_require_dependency("spdlog" "spdlog::spdlog")
 endfunction()
 
-function(engine_find_or_fetch_glad_gl_core)
-    find_package(glad CONFIG QUIET)
+function(engine_find_opengl)
+    option(ENGINE_USE_PKG_CONFIG "Use pkg-config dependency targets when available" ON)
 
-    if(TARGET glad::glad AND NOT TARGET glad_gl_core_46)
-        add_library(glad_gl_core_46 INTERFACE IMPORTED)
-        target_link_libraries(glad_gl_core_46 INTERFACE glad::glad)
+    if(TARGET OpenGL::GL)
+        return()
     endif()
 
-    if(NOT TARGET glad_gl_core_46 AND ENGINE_FETCH_DEPENDENCIES)
-        FetchContent_Declare(
-            glad
-            GIT_REPOSITORY https://github.com/Dav1dde/glad.git
-            GIT_TAG v2.0.8
-            SOURCE_SUBDIR cmake
-        )
-        FetchContent_MakeAvailable(glad)
-        glad_add_library(glad_gl_core_46 STATIC REPRODUCIBLE API gl:core=4.6)
+    set(engine_using_vcpkg OFF)
+    if(DEFINED CMAKE_TOOLCHAIN_FILE AND CMAKE_TOOLCHAIN_FILE MATCHES "[/\\\\]vcpkg\\.cmake$")
+        set(engine_using_vcpkg ON)
     endif()
 
-    engine_require_dependency("glad" "glad_gl_core_46")
-    find_package(OpenGL REQUIRED)
+    if(ENGINE_USE_PKG_CONFIG AND NOT engine_using_vcpkg)
+        find_package(PkgConfig QUIET)
+        if(PkgConfig_FOUND)
+            pkg_check_modules(ENGINE_OPENGL QUIET IMPORTED_TARGET gl)
+            if(TARGET PkgConfig::ENGINE_OPENGL)
+                add_library(OpenGL::GL INTERFACE IMPORTED)
+                set_target_properties(OpenGL::GL
+                    PROPERTIES
+                        INTERFACE_LINK_LIBRARIES PkgConfig::ENGINE_OPENGL
+                )
+            endif()
+        endif()
+    endif()
+
+    if(NOT TARGET OpenGL::GL)
+        find_package(OpenGL REQUIRED)
+    endif()
+
+    engine_require_dependency("OpenGL" "OpenGL::GL")
 endfunction()
 
 function(engine_find_or_fetch_catch2)
+    if(TARGET Catch2::Catch2WithMain)
+        return()
+    endif()
+
     find_package(Catch2 3 CONFIG QUIET)
 
     if(NOT TARGET Catch2::Catch2WithMain AND ENGINE_FETCH_DEPENDENCIES)
@@ -116,6 +169,7 @@ function(engine_find_or_fetch_catch2)
             Catch2
             GIT_REPOSITORY https://github.com/catchorg/Catch2.git
             GIT_TAG v3.14.0
+            GIT_SHALLOW TRUE
         )
         FetchContent_MakeAvailable(Catch2)
         list(APPEND CMAKE_MODULE_PATH ${catch2_SOURCE_DIR}/extras)

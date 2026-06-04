@@ -19,7 +19,8 @@ export CTEST_COLOR_DIAGNOSTICS=1
 usage() {
     echo "Usage: eztest.sh [build-dir] [options]"
     echo "Example: eztest.sh build/Debug"
-    echo "With no build directory, runs build/Debug first, then build/Release."
+    echo "With no build directory, runs build/MultiConfig Debug and Release when present."
+    echo "Otherwise, the default falls back to build/Debug first, then build/Release."
     echo ""
     echo "Options:"
     echo "  --test <regex>    Run tests matching a CTest regex"
@@ -74,6 +75,7 @@ done
 
 run_tests() {
     BUILD_DIR="$1"
+    BUILD_CONFIG="$2"
 
     if [ ! -d "$BUILD_DIR" ]; then
         echo "Error: build directory does not exist: $BUILD_DIR"
@@ -81,36 +83,73 @@ run_tests() {
         exit 1
     fi
 
-    print_status "$COLOR_BLUE" "Building $BUILD_DIR unit tests"
-    cmake --build "$BUILD_DIR" --target EngineUnitTests -- -j$(nproc || echo 8)
+    if [ -n "$BUILD_CONFIG" ]; then
+        print_status "$COLOR_BLUE" "Building $BUILD_DIR $BUILD_CONFIG unit tests"
+        cmake --build "$BUILD_DIR" --config "$BUILD_CONFIG" --target EngineUnitTests
+    else
+        print_status "$COLOR_BLUE" "Building $BUILD_DIR unit tests"
+        cmake --build "$BUILD_DIR" --target EngineUnitTests -- -j$(nproc || echo 8)
+    fi
 
     # --list option
     if [ "$LIST_TESTS" -eq 1 ]; then
-        print_status "$COLOR_BLUE" "Listing $BUILD_DIR tests"
-        ctest --test-dir "$BUILD_DIR" -N
+        if [ -n "$BUILD_CONFIG" ]; then
+            print_status "$COLOR_BLUE" "Listing $BUILD_DIR $BUILD_CONFIG tests"
+            ctest --test-dir "$BUILD_DIR" -C "$BUILD_CONFIG" -N
+        else
+            print_status "$COLOR_BLUE" "Listing $BUILD_DIR tests"
+            ctest --test-dir "$BUILD_DIR" -N
+        fi
         return
     fi
 
-    print_status "$COLOR_BLUE" "Running $BUILD_DIR tests"
+    if [ -n "$BUILD_CONFIG" ]; then
+        print_status "$COLOR_BLUE" "Running $BUILD_DIR $BUILD_CONFIG tests"
+    else
+        print_status "$COLOR_BLUE" "Running $BUILD_DIR tests"
+    fi
 
     # call correct ctest command based on options
     if [ -n "$TEST_PATTERN" ] && [ -n "$LABEL" ]; then
-        ctest --test-dir "$BUILD_DIR" --output-on-failure -R "$TEST_PATTERN" -L "$LABEL"
+        if [ -n "$BUILD_CONFIG" ]; then
+            ctest --test-dir "$BUILD_DIR" -C "$BUILD_CONFIG" --output-on-failure -R "$TEST_PATTERN" -L "$LABEL"
+        else
+            ctest --test-dir "$BUILD_DIR" --output-on-failure -R "$TEST_PATTERN" -L "$LABEL"
+        fi
     elif [ -n "$TEST_PATTERN" ]; then
-        ctest --test-dir "$BUILD_DIR" --output-on-failure -R "$TEST_PATTERN"
+        if [ -n "$BUILD_CONFIG" ]; then
+            ctest --test-dir "$BUILD_DIR" -C "$BUILD_CONFIG" --output-on-failure -R "$TEST_PATTERN"
+        else
+            ctest --test-dir "$BUILD_DIR" --output-on-failure -R "$TEST_PATTERN"
+        fi
     elif [ -n "$LABEL" ]; then
-        ctest --test-dir "$BUILD_DIR" --output-on-failure -L "$LABEL"
+        if [ -n "$BUILD_CONFIG" ]; then
+            ctest --test-dir "$BUILD_DIR" -C "$BUILD_CONFIG" --output-on-failure -L "$LABEL"
+        else
+            ctest --test-dir "$BUILD_DIR" --output-on-failure -L "$LABEL"
+        fi
     else
-        ctest --test-dir "$BUILD_DIR" --output-on-failure
+        if [ -n "$BUILD_CONFIG" ]; then
+            ctest --test-dir "$BUILD_DIR" -C "$BUILD_CONFIG" --output-on-failure
+        else
+            ctest --test-dir "$BUILD_DIR" --output-on-failure
+        fi
     fi
 
-    print_status "$COLOR_GREEN" "$BUILD_DIR tests passed"
+    if [ -n "$BUILD_CONFIG" ]; then
+        print_status "$COLOR_GREEN" "$BUILD_DIR $BUILD_CONFIG tests passed"
+    else
+        print_status "$COLOR_GREEN" "$BUILD_DIR tests passed"
+    fi
 }
 
 # select which types to build
 if [ -n "$BUILD_DIR" ]; then
-    run_tests "$BUILD_DIR"
+    run_tests "$BUILD_DIR" ""
+elif [ -f build/MultiConfig/build.ninja ]; then
+    run_tests build/MultiConfig Debug
+    run_tests build/MultiConfig Release
 else
-    run_tests build/Debug
-    run_tests build/Release
+    run_tests build/Debug ""
+    run_tests build/Release ""
 fi
